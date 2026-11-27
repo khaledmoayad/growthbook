@@ -37,6 +37,12 @@
   background: var(--color-panel-solid);
 }
 
+// Docked panels' headers line up with each other and the page's header.
+.docked .railHeader {
+  box-sizing: border-box;
+  height: var(--header-height);
+}
+
 .railHeader {
   border-bottom: 1px solid var(--slate-a4);
 }

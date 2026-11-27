@@ -64,6 +64,10 @@ export default function DashboardBuilderEmptyState() {
   const { apiCall } = useAuth();
   const { datasources, project } = useDefinitions();
   const { mutateDashboards } = useDashboards(false);
+  // The global AI Assistant links here with the user's request filled in.
+  const [input, setInput] = useState(
+    typeof router.query.prompt === "string" ? router.query.prompt : "",
+  );
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,7 +82,6 @@ export default function DashboardBuilderEmptyState() {
     loadConversation,
     rail: { scrollContainerRef, messagesEndRef, onScroll, ...chat },
   } = useDashboardBuilderChat(null, noop, datasourceId);
-  const { input, setInput } = chat;
   const { data: planData, mutate: mutatePlans } = useApi<{
     conversations: ConversationSummary[];
   }>(PLANS_PATH);
@@ -250,6 +253,7 @@ export default function DashboardBuilderEmptyState() {
           // The first message moves the input to the bottom.
           if (planned) send();
           else withViewTransition(send);
+          setInput("");
         }}
         onCancel={chat.onCancel}
         loading={creating || chat.loading}

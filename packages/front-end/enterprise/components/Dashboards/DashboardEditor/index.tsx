@@ -35,7 +35,10 @@ import AsyncQueriesModal from "@/components/Queries/AsyncQueriesModal";
 import { DashboardSnapshotContext } from "@/enterprise/components/Dashboards/DashboardSnapshotProvider";
 import DashboardUpdateDisplay from "./DashboardUpdateDisplay";
 import DashboardGlobalControlsBar from "./DashboardGlobalControlsBar";
-import DashboardCanvas, { EditBlockProps } from "./DashboardCanvas";
+import DashboardCanvas, {
+  DashboardCanvasEdit,
+  EditBlockProps,
+} from "./DashboardCanvas";
 
 export const DASHBOARD_TOPBAR_HEIGHT = "40px";
 
@@ -81,15 +84,20 @@ interface Props {
   onRename?: (title: string) => Promise<void>;
   // Shown after the title, e.g. the version pill.
   titleExtra?: React.ReactNode;
-  // Shown before Share, e.g. publishing the draft.
+  // Shown after Share, e.g. publishing the draft.
   headerActions?: React.ReactNode;
+  // Edits go through the AI Assistant: no Edit Blocks button and no Edit on a block.
+  aiEditsOnly?: boolean;
   // Shown under the title and owner rows, e.g. the draft bar.
   belowHeader?: React.ReactNode;
   switchToExperimentView?: () => void;
   isGeneralDashboard: boolean;
   setIsEditing?: (v: boolean) => void;
   enterEditModeForBlock?: (blockIndex: number) => void;
+  // Takes a block out of the draft, from its settings menu.
+  removeBlock?: (blockIndex: number) => Promise<void> | void;
   editBlockProps?: EditBlockProps;
+  arrange?: DashboardCanvasEdit["arrange"];
   // The caller draws its own title row; only the controls and grid show.
   hideHeader?: boolean;
 }
@@ -121,12 +129,15 @@ function DashboardEditor({
   onRename,
   titleExtra,
   headerActions,
+  aiEditsOnly = false,
   belowHeader,
   switchToExperimentView,
   isGeneralDashboard = false,
   setIsEditing,
   enterEditModeForBlock,
+  removeBlock,
   editBlockProps,
+  arrange,
   hideHeader,
 }: Props) {
   const editSidebarDirty = editBlockProps?.editSidebarDirty;
@@ -318,7 +329,6 @@ function DashboardEditor({
             />
             {isGeneralDashboard && setIsEditing && !isEditing ? (
               <Flex align="center" gap="2" ml="1" flexShrink="0">
-                {headerActions}
                 {canManageSharingAndEditLevels && (
                   <Button
                     variant="outline"
@@ -328,23 +338,26 @@ function DashboardEditor({
                     Share...
                   </Button>
                 )}
-                <Button
-                  variant="solid"
-                  size="md"
-                  disabled={!canEdit}
-                  onClick={() => setIsEditing(true)}
-                >
-                  <PiPencilSimpleFill className="mr-2" />
-                  Edit Blocks
-                </Button>
+                {headerActions}
+                {aiEditsOnly ? null : (
+                  <Button
+                    variant="solid"
+                    size="md"
+                    disabled={!canEdit}
+                    icon={<PiPencilSimpleFill />}
+                    onClick={() => setIsEditing(true)}
+                  >
+                    Edit Blocks
+                  </Button>
+                )}
 
                 <DropdownMenu
                   trigger={
                     <MoreMenuTrigger
                       size="lg"
                       label="More dashboard actions"
-                      // Its hover area stays within the title row.
-                      style={{ marginTop: 0, marginBottom: 0 }}
+                      // Its hover area stays within the title row, a full gap from the button before it.
+                      style={{ marginTop: 0, marginBottom: 0, marginLeft: 0 }}
                     />
                   }
                   open={dropdownOpen}
@@ -492,9 +505,11 @@ function DashboardEditor({
           canEdit || isEditing
             ? {
                 isEditing,
+                arrange,
                 canEdit,
-                setIsEditing,
+                setIsEditing: aiEditsOnly ? undefined : setIsEditing,
                 enterEditModeForBlock,
+                removeBlock,
                 editBlockProps,
               }
             : undefined

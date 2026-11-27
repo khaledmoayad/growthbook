@@ -75,6 +75,16 @@ interface Props {
     globalControls?: DashboardInterface["globalControls"],
     blocks?: DashboardBlockInterfaceOrData<DashboardBlockInterface>[],
   ) => Promise<void>;
+  // Saving the filters already runs the charts that may run by themselves (a draft save does).
+  controlsSaveRunsCharts?: boolean;
+  // Where a new name goes when it must not go live (the draft).
+  onRename?: (title: string) => Promise<void>;
+  // Shown after the title, e.g. the version pill.
+  titleExtra?: React.ReactNode;
+  // Shown before Share, e.g. publishing the draft.
+  headerActions?: React.ReactNode;
+  // Shown under the title and owner rows, e.g. the draft bar.
+  belowHeader?: React.ReactNode;
   switchToExperimentView?: () => void;
   isGeneralDashboard: boolean;
   setIsEditing?: (v: boolean) => void;
@@ -107,6 +117,11 @@ function DashboardEditor({
   dashboardComparison,
   onDashboardComparisonChange,
   updateTemporaryDashboardResults,
+  controlsSaveRunsCharts,
+  onRename,
+  titleExtra,
+  headerActions,
+  belowHeader,
   switchToExperimentView,
   isGeneralDashboard = false,
   setIsEditing,
@@ -176,9 +191,16 @@ function DashboardEditor({
           }}
           close={() => setEditDashboard(false)}
           submit={async (data) => {
+            const renamed = data.title !== title;
+            // First: a new owner can take away this user's access to the draft.
+            if (renamed) await onRename?.(data.title);
             await apiCall(`/dashboards/${id}`, {
               method: "PUT",
-              body: JSON.stringify(data),
+              // A name left alone is not sent: it may be a draft's, not yet published.
+              body: JSON.stringify({
+                ...data,
+                title: renamed && !onRename ? data.title : undefined,
+              }),
             });
             mutate();
           }}
@@ -280,6 +302,7 @@ function DashboardEditor({
                   }
                   isOwner={dashboardOwnerId === userId}
                 />
+                {titleExtra}
               </Flex>
             )}
             <DashboardUpdateDisplay
@@ -294,7 +317,8 @@ function DashboardEditor({
               onUpdated={() => setNeedsUpdate(false)}
             />
             {isGeneralDashboard && setIsEditing && !isEditing ? (
-              <Flex align="center" gap="4" ml="4" flexShrink="0">
+              <Flex align="center" gap="2" ml="1" flexShrink="0">
+                {headerActions}
                 {canManageSharingAndEditLevels && (
                   <Button
                     variant="outline"
@@ -435,15 +459,23 @@ function DashboardEditor({
             </Flex>
           </Flex>
         )}
-        {isGeneralDashboard && onGlobalControlsChange ? (
+        {belowHeader}
+        {/* Shown read-only without a handler: the date range and filters define what the charts show. */}
+        {isGeneralDashboard ? (
           <DashboardGlobalControlsBar
             blocks={globalControlBlocks ?? blocks}
             globalControls={globalControls}
-            canEdit={canEdit}
-            onGlobalControlsChange={onGlobalControlsChange}
+            canEdit={canEdit && !!onGlobalControlsChange}
+            onGlobalControlsChange={
+              onGlobalControlsChange ?? (async () => undefined)
+            }
             dashboardComparison={dashboardComparison}
             onDashboardComparisonChange={onDashboardComparisonChange}
-            updateTemporaryDashboardResults={updateTemporaryDashboardResults}
+            updateTemporaryDashboardResults={
+              controlsSaveRunsCharts
+                ? async () => undefined
+                : updateTemporaryDashboardResults
+            }
             setNeedsUpdate={setNeedsUpdate}
           />
         ) : null}

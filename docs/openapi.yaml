@@ -34555,9 +34555,10 @@ paths:
                     - api
                     - admin
                     - dbt
+                    - terraform
                   description: >-
-                    Set this to "api" (or "dbt" for resources synced from dbt)
-                    to disable editing in the GrowthBook UI
+                    Set this to "api" (or "dbt" or "terraform" for resources
+                    those tools manage) to disable editing in the GrowthBook UI
               required:
                 - name
                 - datasource
@@ -34736,9 +34737,10 @@ paths:
                     - api
                     - admin
                     - dbt
+                    - terraform
                   description: >-
-                    Set this to "api" (or "dbt" for resources synced from dbt)
-                    to disable editing in the GrowthBook UI
+                    Set this to "api" (or "dbt" or "terraform" for resources
+                    those tools manage) to disable editing in the GrowthBook UI
                 archived:
                   type: boolean
               additionalProperties: false
@@ -34857,10 +34859,12 @@ paths:
                   enum:
                     - ''
                     - api
+                    - terraform
                   description: >-
-                    Set this to "api" to disable editing in the GrowthBook UI.
-                    Before you do this, the Fact Table itself must also be
-                    marked as "api"
+                    Set this to "api" (or "terraform" for filters Terraform
+                    manages) to disable editing in the GrowthBook UI. Before you
+                    do this, the Fact Table itself must also be externally
+                    managed
               required:
                 - name
                 - value
@@ -34948,10 +34952,12 @@ paths:
                   enum:
                     - ''
                     - api
+                    - terraform
                   description: >-
-                    Set this to "api" to disable editing in the GrowthBook UI.
-                    Before you do this, the Fact Table itself must also be
-                    marked as "api"
+                    Set this to "api" (or "terraform" for filters Terraform
+                    manages) to disable editing in the GrowthBook UI. Before you
+                    do this, the Fact Table itself must also be externally
+                    managed
               additionalProperties: false
       responses:
         '200':
@@ -36137,9 +36143,10 @@ paths:
                     - api
                     - admin
                     - dbt
+                    - terraform
                   description: >-
-                    Set this to "api" (or "dbt" for resources synced from dbt)
-                    to disable editing in the GrowthBook UI
+                    Set this to "api" (or "dbt" or "terraform" for resources
+                    those tools manage) to disable editing in the GrowthBook UI
                 metricAutoSlices:
                   type: array
                   items:
@@ -36946,9 +36953,10 @@ paths:
                     - api
                     - admin
                     - dbt
+                    - terraform
                   description: >-
-                    Set this to "api" (or "dbt" for resources synced from dbt)
-                    to disable editing in the GrowthBook UI
+                    Set this to "api" (or "dbt" or "terraform" for resources
+                    those tools manage) to disable editing in the GrowthBook UI
                 metricAutoSlices:
                   type: array
                   items:
@@ -37153,6 +37161,7 @@ paths:
                     - api
                     - admin
                     - dbt
+                    - terraform
                 dryRun:
                   description: Validate with zero writes.
                   type: boolean
@@ -37287,9 +37296,11 @@ paths:
                               - api
                               - admin
                               - dbt
+                              - terraform
                             description: >-
-                              Set this to "api" (or "dbt" for resources synced
-                              from dbt) to disable editing in the GrowthBook UI
+                              Set this to "api" (or "dbt" or "terraform" for
+                              resources those tools manage) to disable editing
+                              in the GrowthBook UI
                         required:
                           - name
                           - datasource
@@ -37328,10 +37339,12 @@ paths:
                             enum:
                               - ''
                               - api
+                              - terraform
                             description: >-
-                              Set this to "api" to disable editing in the
+                              Set this to "api" (or "terraform" for filters
+                              Terraform manages) to disable editing in the
                               GrowthBook UI. Before you do this, the Fact Table
-                              itself must also be marked as "api"
+                              itself must also be externally managed
                         required:
                           - name
                           - value
@@ -38108,9 +38121,11 @@ paths:
                               - api
                               - admin
                               - dbt
+                              - terraform
                             description: >-
-                              Set this to "api" (or "dbt" for resources synced
-                              from dbt) to disable editing in the GrowthBook UI
+                              Set this to "api" (or "dbt" or "terraform" for
+                              resources those tools manage) to disable editing
+                              in the GrowthBook UI
                           metricAutoSlices:
                             type: array
                             items:
@@ -82697,6 +82712,7 @@ components:
             - api
             - admin
             - dbt
+            - terraform
           description: >-
             Where this fact table must be managed from. If not set (empty
             string), it can be managed from anywhere.
@@ -83000,6 +83016,7 @@ components:
           enum:
             - ''
             - api
+            - terraform
           description: >-
             Where this fact table filter must be managed from. If not set (empty
             string), it can be managed from anywhere.
@@ -83926,6 +83943,7 @@ components:
             - api
             - admin
             - dbt
+            - terraform
           description: >-
             Where this fact metric must be managed from. If not set (empty
             string), it can be managed from anywhere.

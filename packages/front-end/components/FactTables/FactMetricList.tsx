@@ -2,6 +2,7 @@ import {
   FactMetricInterface,
   FactTableInterface,
 } from "shared/types/fact-table";
+import { isExternallyManaged } from "shared/validators";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { date } from "shared/dates";
 import { getFactMetricFactTableIds } from "shared/experiments";
@@ -192,20 +193,14 @@ export default function FactMetricList({
 
   const canEdit = (factMetric: FactMetricInterface) => {
     let canEdit = permissionsUtil.canUpdateFactMetric(factMetric, {});
-    if (
-      factMetric.managedBy &&
-      ["api", "dbt", "config"].includes(factMetric.managedBy)
-    ) {
+    if (isExternallyManaged(factMetric.managedBy)) {
       canEdit = false;
     }
     return canEdit;
   };
   const canDelete = (factMetric: FactMetricInterface) => {
     let canDelete = permissionsUtil.canDeleteFactMetric(factMetric);
-    if (
-      factMetric.managedBy &&
-      ["api", "dbt", "config"].includes(factMetric.managedBy)
-    ) {
+    if (isExternallyManaged(factMetric.managedBy)) {
       canDelete = false;
     }
     return canDelete;

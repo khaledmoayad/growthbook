@@ -34,6 +34,13 @@ export function PercentileLabel({
   return null;
 }
 
+// Matches the back-end's externallyManagedError, so both say where to make the change.
+const externalTools = {
+  dbt: "dbt. Change it in your dbt project and sync again.",
+  terraform:
+    "Terraform. Change it in your Terraform configuration and apply again.",
+};
+
 export function OfficialBadge({
   type,
   managedBy,
@@ -46,7 +53,7 @@ export function OfficialBadge({
   ...marginProps
 }: {
   type: string;
-  managedBy?: "" | "config" | "api" | "admin" | "dbt";
+  managedBy?: "" | "config" | "api" | "admin" | "dbt" | "terraform";
   disableTooltip?: boolean;
   // Replaces the default "managed by the API" copy.
   tooltip?: React.ReactNode;
@@ -105,11 +112,8 @@ export function OfficialBadge({
                 </>
               ) : managedBy === "admin" ? (
                 <>admins.</>
-              ) : managedBy === "dbt" ? (
-                <>
-                  dbt. It is read-only and cannot be modified from within
-                  GrowthBook.
-                </>
+              ) : managedBy === "dbt" || managedBy === "terraform" ? (
+                <>{externalTools[managedBy]}</>
               ) : (
                 <>
                   the API. It is read-only and cannot be modified from within

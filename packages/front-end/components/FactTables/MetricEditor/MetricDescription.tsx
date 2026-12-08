@@ -1,4 +1,5 @@
 import { formatAIRateLimitRetryMessage } from "shared/ai";
+import { isExternallyManaged } from "shared/validators";
 import { FactMetricInterface } from "shared/types/fact-table";
 import MarkdownInlineEdit from "@/components/Markdown/MarkdownInlineEdit";
 import usePermissionsUtil from "@/hooks/usePermissionsUtils";
@@ -15,7 +16,7 @@ export default function MetricDescription({
   const { mutateDefinitions } = useDefinitions();
   const permissions = usePermissionsUtil();
   const canEdit =
-    !["api", "dbt", "config"].includes(metric.managedBy || "") &&
+    !isExternallyManaged(metric.managedBy) &&
     permissions.canUpdateFactMetric(metric, {});
 
   return (

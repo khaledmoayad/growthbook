@@ -175,7 +175,11 @@ export default function AgentConversation({
     activeTurnMinHeight,
     handleAskOption,
     handleConfirmAction,
+    handleSend,
   } = conversation;
+  const runAgain = loading
+    ? undefined
+    : (text: string) => handleSend({ text, mentions: [], skills: [] });
 
   const latestActivityItem = [...visibleItems]
     .reverse()
@@ -246,6 +250,7 @@ export default function AgentConversation({
         <PersistedTurn
           key={idx}
           turn={turn}
+          onRunAgain={runAgain}
           toolDetailsOpenRef={toolDetailsOpenRef}
           feedbackMap={feedbackMap}
           onFeedbackSubmit={handleFeedbackSubmit}
@@ -576,6 +581,7 @@ function PersistedTurn({
   liveSteps,
   look,
   portalZIndex,
+  onRunAgain,
 }: {
   turn: MessageTurn;
   toolDetailsOpenRef: React.MutableRefObject<Record<string, boolean>>;
@@ -592,6 +598,7 @@ function PersistedTurn({
   liveSteps?: CollapsedStepItem[];
   look: AgentConversationLook;
   portalZIndex: number;
+  onRunAgain?: (message: string) => void;
 }) {
   const {
     preWork,
@@ -623,6 +630,7 @@ function PersistedTurn({
           key={`${msg.id}-chart-${i}`}
           chartData={chartData}
           animate={false}
+          onRunAgain={onRunAgain}
           compact
           showSaveAction={false}
           truncateTitle={look.truncateChartTitles}

@@ -97,6 +97,83 @@ async function seedSavedQuery(dateLastRan: Date) {
   return savedQuery;
 }
 
+const runExplorationResult = (snapshotId: string) =>
+  JSON.stringify({
+    status: "success",
+    summary: "Signups by country",
+    snapshotId,
+    rowCount: 1,
+    config: { type: "metric", chartType: "bar" },
+    resultCsv: "email\nperson@example.com",
+    exploration: {
+      id: "ae_1",
+      status: "success",
+      config: { type: "metric", chartType: "bar" },
+      result: { rows: [{ dimensions: ["person@example.com"], values: [] }] },
+    },
+  });
+
+const callApiResult = JSON.stringify({
+  status: 200,
+  body: {
+    exploration: {
+      status: "success",
+      config: { type: "metric" },
+      result: { rows: [{ dimensions: ["person@example.com"], values: [] }] },
+    },
+  },
+});
+
+const getSnapshotResult = JSON.stringify(
+  "Snapshot snap_1:\nSummary: Signups\nConfig: {}\nResult data (CSV):\nemail\nperson@example.com",
+);
+
+function toolMessage(
+  id: string,
+  ts: Date,
+  toolName: string,
+  result: string,
+): Record<string, unknown> {
+  return {
+    role: "tool",
+    id,
+    ts: ts.getTime(),
+    content: [{ type: "tool-result", toolCallId: id, toolName, result }],
+  };
+}
+
+async function seedConversation(
+  id: string,
+  messages: Record<string, unknown>[],
+  extra: Record<string, unknown> = {},
+) {
+  const dateUpdated = new Date(Date.now() - 20 * DAY_MS);
+  await collection("aiconversations").insertOne({
+    id,
+    organization: org.id,
+    userId: context.userId,
+    agentType: "product-analytics",
+    title: "Chat",
+    messages,
+    isStreaming: false,
+    lastStreamedAt: new Date(0),
+    lastAccessedAt: dateUpdated,
+    messageCount: messages.length,
+    preview: "",
+    dateCreated: new Date(Date.now() - 40 * DAY_MS),
+    dateUpdated,
+    ...extra,
+  });
+}
+
+const storedResults = async (id: string): Promise<string[]> => {
+  const doc = await collection("aiconversations").findOne({ id });
+  return (doc?.messages ?? []).flatMap(
+    (m: { role: string; content: { result: string }[] }) =>
+      m.role === "tool" ? m.content.map((p) => p.result) : [],
+  );
+};
+
 describe("expireProductAnalyticsResults", () => {
   beforeAll(async () => {
     await connectTestMongo();
@@ -124,6 +201,7 @@ describe("expireProductAnalyticsResults", () => {
         "savedqueries",
         "audits",
         "analyticsexploration",
+        "aiconversations",
       ].map((c) => collection(c).deleteMany({})),
     );
   });
@@ -472,5 +550,114 @@ describe("expireProductAnalyticsResults", () => {
     expect(JSON.parse(stored?.details).post.name).toBe(legacyDoc.name);
     const other = await collection("audits").findOne({ id: "aud_other" });
     expect(JSON.parse(other?.details).post.results).toEqual([1]);
+  });
+  it("removes result rows from old chat tool results, keeping the config", async () => {
+    await seedConversation("conv_old", [
+      toolMessage(
+        "m1",
+        OLD(),
+        "runExploration",
+        runExplorationResult("snap_1"),
+      ),
+      toolMessage("m2", OLD(), "callApi", callApiResult),
+      toolMessage("m3", OLD(), "getSnapshot", getSnapshotResult),
+      toolMessage(
+        "m4",
+        RECENT(),
+        "runExploration",
+        runExplorationResult("snap_2"),
+      ),
+    ]);
+    const before = await collection("aiconversations").findOne({
+      id: "conv_old",
+    });
+
+    const results = await run();
+
+    expect(results.find((r) => r.name === "aiConversations")).toMatchObject({
+      outcome: "drained",
+      deleted: 3,
+      expiredBefore: 1,
+      expiredAfter: 0,
+    });
+    const [exploration, api, snapshot, recent] =
+      await storedResults("conv_old");
+    for (const result of [exploration, api, snapshot]) {
+      expect(result).not.toContain("person@example.com");
+    }
+    const parsed = JSON.parse(exploration);
+    expect(parsed).toMatchObject({
+      resultsExpired: true,
+      resultCsv: null,
+      summary: "Signups by country",
+      snapshotId: "snap_1",
+      config: { type: "metric", chartType: "bar" },
+      exploration: { id: "ae_1", result: { rows: [] } },
+    });
+    expect(JSON.parse(api).body.resultsExpired).toBe(true);
+    expect(JSON.parse(snapshot)).toContain("Summary: Signups");
+    expect(recent).toContain("person@example.com");
+
+    const after = await collection("aiconversations").findOne({
+      id: "conv_old",
+    });
+    expect(after?.dateUpdated).toEqual(before?.dateUpdated);
+    expect(after?.toolResultsExpiredThrough).toBeInstanceOf(Date);
+  });
+
+  it("sweeps a chat again only once it has been written to", async () => {
+    // Yesterday's run recorded its cutoff
+    const swept = new Date(Date.now() - 31 * DAY_MS);
+    const idleSince = new Date(Date.now() - 32 * DAY_MS);
+    // A turn was saved since: its tool results are now past the cutoff
+    await seedConversation(
+      "conv_active",
+      [toolMessage("m1", OLD(), "runExploration", runExplorationResult("s"))],
+      { toolResultsExpiredThrough: swept },
+    );
+    // Untouched since the sweep, so nothing new can have expired. Its row is
+    // left in only to show the job does not load it again.
+    await seedConversation(
+      "conv_idle",
+      [
+        toolMessage(
+          "m1",
+          idleSince,
+          "runExploration",
+          runExplorationResult("s"),
+        ),
+      ],
+      { toolResultsExpiredThrough: swept, dateUpdated: idleSince },
+    );
+
+    const results = await run();
+
+    expect(
+      results.find((r) => r.name === "aiConversations")?.counts,
+    ).toMatchObject({ conversationsScanned: 1, conversations: 1 });
+    expect((await storedResults("conv_active"))[0]).not.toContain(
+      "person@example.com",
+    );
+    expect((await storedResults("conv_idle"))[0]).toContain(
+      "person@example.com",
+    );
+  });
+
+  it("hides old chat result rows on read before the job has run", async () => {
+    await seedConversation("conv_read", [
+      toolMessage("m1", OLD(), "runExploration", runExplorationResult("s1")),
+      toolMessage("m2", RECENT(), "runExploration", runExplorationResult("s2")),
+    ]);
+
+    const read = await context.models.aiConversations.getById("conv_read");
+    const [old, recent] = (read?.messages ?? []).flatMap((m) =>
+      m.role === "tool" ? m.content.map((p) => p.result) : [],
+    );
+    expect(old).not.toContain("person@example.com");
+    expect(JSON.parse(old).resultsExpired).toBe(true);
+    expect(recent).toContain("person@example.com");
+    expect((await storedResults("conv_read"))[0]).toContain(
+      "person@example.com",
+    );
   });
 });

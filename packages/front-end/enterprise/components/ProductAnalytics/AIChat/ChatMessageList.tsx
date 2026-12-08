@@ -132,6 +132,8 @@ interface ChatMessageListProps {
   scrollContainerRef: React.RefObject<HTMLDivElement>;
   messagesEndRef: React.RefObject<HTMLDivElement>;
   onScroll: () => void;
+  // Sends a chat message, from a chart whose results were removed
+  onRunAgain?: (message: string) => void;
 }
 
 export default function ChatMessageList({
@@ -149,6 +151,7 @@ export default function ChatMessageList({
   scrollContainerRef,
   messagesEndRef,
   onScroll,
+  onRunAgain,
 }: ChatMessageListProps) {
   const hasAnyContent = messages.length > 0 || activeTurnItems.length > 0;
   const messageBlocks = groupIntoBlocks(messages);
@@ -434,6 +437,7 @@ export default function ChatMessageList({
                 key={`${msg.id}-r${i}`}
                 chartData={chartData}
                 animate={false}
+                onRunAgain={loading ? undefined : onRunAgain}
                 toolTransparency={
                   <ToolUsageDetails
                     embedded

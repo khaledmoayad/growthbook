@@ -8,8 +8,10 @@ import {
 import { z } from "zod";
 import { encodeExplorationConfig } from "shared/enterprise";
 import { parseToolResult } from "shared/ai-chat";
+import { PRODUCT_ANALYTICS_RESULT_RETENTION_DAYS } from "shared/constants";
 import Text from "@/ui/Text";
 import Button from "@/ui/Button";
+import Callout from "@/ui/Callout";
 import LinkButton from "@/ui/LinkButton";
 import { AssistantBubble } from "@/enterprise/components/AIChat/AIChatPrimitives";
 import ExplorerChart from "@/enterprise/components/ProductAnalytics/MainSection/ExplorerChart";
@@ -23,6 +25,9 @@ import { isTableChartType } from "@/enterprise/components/ProductAnalytics/util"
 export interface ChartData {
   config: ExplorationConfig;
   exploration: ProductAnalyticsExploration | null;
+  // The result rows were removed by result retention; the config is kept
+  resultsExpired: boolean;
+  snapshotId: string | null;
 }
 
 // Null until that type has an Explorer page.
@@ -51,7 +56,12 @@ export function chartDataFromRecord(
     config = exploration.config as ExplorationConfig;
   }
   if (!config || typeof config !== "object") return null;
-  return { config, exploration };
+  return {
+    config,
+    exploration,
+    resultsExpired: data.resultsExpired === true,
+    snapshotId: typeof data.snapshotId === "string" ? data.snapshotId : null,
+  };
 }
 
 interface ExplorationBubbleProps {
@@ -66,6 +76,11 @@ interface ExplorationBubbleProps {
    * narrow widths).
    */
   truncateTitle?: boolean;
+  /**
+   * Sends a chat message. Offered on a chart whose results were removed, to
+   * ask the agent to run it again. Omit while a reply is streaming.
+   */
+  onRunAgain?: (message: string) => void;
 }
 
 export default function ExplorationBubble({
@@ -75,6 +90,7 @@ export default function ExplorationBubble({
   compact = false,
   showSaveAction = true,
   truncateTitle = false,
+  onRunAgain,
 }: ExplorationBubbleProps) {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const explorerPath = EXPLORER_PATHS[chartData.config.type];
@@ -82,6 +98,7 @@ export default function ExplorationBubble({
     ? `${explorerPath}?config=${encodeExplorationConfig(chartData.config)}`
     : null;
   const isTable = isTableChartType(chartData.config.chartType);
+  const { snapshotId } = chartData;
 
   return (
     <AssistantBubble variant="artifact">
@@ -129,7 +146,30 @@ export default function ExplorationBubble({
           )}
         </Flex>
       </Flex>
-      {chartData.config.chartType === "rawTable" ? (
+      {chartData.resultsExpired ? (
+        <Callout
+          status="info"
+          size="sm"
+          contentAlign="center"
+          action={
+            onRunAgain && snapshotId ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  onRunAgain(
+                    `Run snapshot ${snapshotId} again with fresh results`,
+                  )
+                }
+              >
+                Run again
+              </Button>
+            ) : undefined
+          }
+        >
+          Results removed after {PRODUCT_ANALYTICS_RESULT_RETENTION_DAYS} days
+        </Callout>
+      ) : chartData.config.chartType === "rawTable" ? (
         <Flex
           style={{
             height: compact ? 280 : 360,

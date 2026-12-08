@@ -216,6 +216,11 @@ export const aiConversationValidator = z
      * confirm; `null`/absent means there is no pending action.
      */
     pendingAction: aiAgentPendingActionValidator.nullable().optional(),
+    /**
+     * Set by the result retention job: tool results older than this hold no
+     * warehouse rows. Conversations updated since need another pass.
+     */
+    toolResultsExpiredThrough: z.date().optional(),
   })
   .strict();
 

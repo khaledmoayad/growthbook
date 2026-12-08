@@ -10,6 +10,7 @@ import {
 import { AnalyticsExplorationModel } from "back-end/src/models/AnalyticsExplorationModel";
 import { SqlResultChunkModel } from "back-end/src/models/SqlResultChunkModel";
 import { SavedQueryDataModel } from "back-end/src/models/SavedQueryDataModel";
+import { AIConversationModel } from "back-end/src/models/AIConversationModel";
 import { dangerousScrubStoredSavedQueryAuditResults } from "back-end/src/models/AuditModel";
 import {
   getBackendFeatureValue,
@@ -25,6 +26,8 @@ const METRIC_PREFIX = "product_analytics_retention";
 const DAY_MS = 24 * 3600 * 1000;
 
 export const BATCH_SIZE = 1000;
+// Conversations load whole message histories, so they go in smaller batches
+export const CONVERSATION_BATCH_SIZE = 100;
 // Spreads a large backlog over several daily runs. Overridable remotely with
 // the product-analytics-result-retention-max-batches flag.
 export const MAX_BATCHES_PER_RUN = 200;
@@ -56,12 +59,15 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type BatchStep = {
   name: string;
-  // The count reported as `deleted` (the saved query steps clear, not delete)
+  // The count reported as `deleted` (the saved query and chat steps clear,
+  // not delete)
   deletedKey: string;
   // Rows past the cutoff still stored, measured before and after the step
   countExpired?: () => Promise<number>;
   // Date of the oldest row still stored, for the backlog-age gauge
   getOldest?: () => Promise<Date | null>;
+  // Defaults to BATCH_SIZE; a batch smaller than this ends the step
+  batchSize?: number;
   // Processes one batch; returns how many items it saw and any totals to add
   runBatch: () => Promise<{ seen: number; counts: Record<string, number> }>;
 };
@@ -119,7 +125,7 @@ async function runStep(
       for (const [key, n] of Object.entries(res.counts)) {
         counts[key] = (counts[key] ?? 0) + n;
       }
-      if (res.seen < BATCH_SIZE) {
+      if (res.seen < (step.batchSize ?? BATCH_SIZE)) {
         outcome = "drained";
         break;
       }
@@ -255,6 +261,28 @@ function getSteps(
             BATCH_SIZE,
           );
         return { seen: cleared, counts: { savedQueries: cleared } };
+      },
+    },
+    {
+      name: "aiConversations",
+      deletedKey: "toolResults",
+      batchSize: CONVERSATION_BATCH_SIZE,
+      countExpired: () =>
+        AIConversationModel.dangerousCountExpiredFromAllOrgs(cutoff),
+      runBatch: async () => {
+        const res =
+          await AIConversationModel.dangerousScrubExpiredToolResultsFromAllOrgs(
+            cutoff,
+            CONVERSATION_BATCH_SIZE,
+          );
+        return {
+          seen: res.seen,
+          counts: {
+            conversationsScanned: res.seen,
+            conversations: res.scrubbed,
+            toolResults: res.results,
+          },
+        };
       },
     },
   ];

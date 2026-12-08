@@ -309,6 +309,7 @@ export default function ExplorerAIChat() {
           scrollContainerRef={scrollContainerRef}
           messagesEndRef={messagesEndRef}
           onScroll={handleScroll}
+          onRunAgain={(message) => trackAndSend(message)}
         />
 
         <ChatComposer
